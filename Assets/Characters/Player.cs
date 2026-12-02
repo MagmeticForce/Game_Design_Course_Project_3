@@ -15,6 +15,10 @@ public class Player : MonoBehaviour
 
     [SerializeField] private InputActionReference placeAction;
 
+    [SerializeField] LayerMask lineOfSightHitLayers;
+
+    [SerializeField] private BlockSelector blockSelector;
+
     private bool attackActionIsRequested = false;
     private bool placeActionIsRequested = false;
 
@@ -25,6 +29,12 @@ public class Player : MonoBehaviour
     private float lookRotationSpeed = 60.0f;
 
     private Rigidbody rigidBodyComponent;
+
+    private float lineOfSightMaxDistance;
+
+    private Block blockThatWasLookedAtInPreviousFrame;
+
+ 
 
     void Awake() 
     {
@@ -42,17 +52,43 @@ public class Player : MonoBehaviour
     void Update()
     {
         // Time.deltaTime
+
         Vector2 changeInMousePosition = lookInputAction.action.ReadValue<Vector2>();
         transform.Rotate(Vector3.up, changeInMousePosition.x * lookRotationSpeed * Time.deltaTime, Space.World);
 
-        
-        if (TryGetComponent<Camera>(out Camera camera))
+
+        //////////////////// Determine which block the player is currently looking at
+
+        // Create ray starting at current position and pointing forward
+        Ray lineOfSight = new Ray(transform.position, transform.forward);
+
+        // Draw the ray in the editor
+        Debug.DrawRay(lineOfSight.origin, lineOfSight.direction * lineOfSightMaxDistance, Color.red);
+
+        // Do things if the ray/lineOfSight hits something
+        if (Physics.Raycast(lineOfSight, out RaycastHit hitInfo, lineOfSightMaxDistance, lineOfSightHitLayers) /* successfully hits something */)
         {
-            camera.transform.Rotate(changeInMousePosition.y * lookRotationSpeed * Time.deltaTime, 0.0f, 0.0f, Space.Self);
+            if (hitInfo.collider.CompareTag("Block"))
+            {
+                Block colliderAsBlock = hitInfo.collider.GetComponentInParent<Block>();
+                if (colliderAsBlock != null)
+                {
+                    colliderAsBlock.isBeingLookedAtByPlayer = true;
+                    if (colliderAsBlock != blockThatWasLookedAtInPreviousFrame)
+                    { blockThatWasLookedAtInPreviousFrame.isBeingLookedAtByPlayer = false; }
+
+                    // Now that we're done doing things with the looked-at block, prepare for next time
+                    // we do things with the looked at block (which is next frame)
+                    blockThatWasLookedAtInPreviousFrame = colliderAsBlock;
+                }
+                else { Debug.Log("Failed to get ray collider as block!"); }
+            }
+            else { Debug.Log("Block not hit!"); }
         }
-        else
-        {
-            //Debug.Log("Could not get camera!");
+
+        if (blockSelector)
+        { 
+            
         }
     }
 
@@ -74,6 +110,7 @@ public class Player : MonoBehaviour
 
         // Prevent player from spinning horizintally as well
         if (rigidBodyComponent) { rigidBodyComponent.linearVelocity = new Vector3(0.0f, rigidBodyComponent.linearVelocity.y, 0.0f); }
+        else { Debug.Log("Could not get RigidBody component!"); }
     }
 
     private void OnTriggerEnter(Collider otherObject) {
