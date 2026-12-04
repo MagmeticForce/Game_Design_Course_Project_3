@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using TMPro;
 
 public class Player : MonoBehaviour
 {
@@ -15,14 +16,16 @@ public class Player : MonoBehaviour
 
     [SerializeField] private InputActionReference placeAction;
 
-    [SerializeField] LayerMask lineOfSightHitLayers;
+    [SerializeField] private Camera camera;
 
-    [SerializeField] private BlockSelector blockSelector;
+    [SerializeField] private TMP_Text healthText;
+    [SerializeField] private TMP_Text durabilityText;
+    [SerializeField] private TMP_Text inventoryText;
 
     private bool attackActionIsRequested = false;
     private bool placeActionIsRequested = false;
 
-    private float speed = 10.0f;
+    private float speed = 2.0f;
     private float initialJumpStrength = 30.0f;
     private float jumpVerticalDeceleration = 1.0f;
 
@@ -30,11 +33,11 @@ public class Player : MonoBehaviour
 
     private Rigidbody rigidBodyComponent;
 
-    private float lineOfSightMaxDistance;
+    private float blockSelectorDistanceFromCamera = 2.0f;
 
-    private Block blockThatWasLookedAtInPreviousFrame;
+    private float lookPitch = 0.0f;
 
- 
+    private BlockSelector blockSelector;
 
     void Awake() 
     {
@@ -51,45 +54,44 @@ public class Player : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+
+        if (!blockSelector)
+        {
+            Debug.Log("Attempting block selector retrieval!");
+            blockSelector = FindAnyObjectByType<BlockSelector>();
+        }
         // Time.deltaTime
 
         Vector2 changeInMousePosition = lookInputAction.action.ReadValue<Vector2>();
         transform.Rotate(Vector3.up, changeInMousePosition.x * lookRotationSpeed * Time.deltaTime, Space.World);
 
-
-        //////////////////// Determine which block the player is currently looking at
-
-        // Create ray starting at current position and pointing forward
-        Ray lineOfSight = new Ray(transform.position, transform.forward);
-
-        // Draw the ray in the editor
-        Debug.DrawRay(lineOfSight.origin, lineOfSight.direction * lineOfSightMaxDistance, Color.red);
-
-        // Do things if the ray/lineOfSight hits something
-        if (Physics.Raycast(lineOfSight, out RaycastHit hitInfo, lineOfSightMaxDistance, lineOfSightHitLayers) /* successfully hits something */)
+        if (camera)
         {
-            if (hitInfo.collider.CompareTag("Block"))
-            {
-                Block colliderAsBlock = hitInfo.collider.GetComponentInParent<Block>();
-                if (colliderAsBlock != null)
-                {
-                    colliderAsBlock.isBeingLookedAtByPlayer = true;
-                    if (colliderAsBlock != blockThatWasLookedAtInPreviousFrame)
-                    { blockThatWasLookedAtInPreviousFrame.isBeingLookedAtByPlayer = false; }
+            // look vertically
+            lookPitch += -changeInMousePosition.y * lookRotationSpeed * Time.deltaTime;
+            lookPitch = Mathf.Clamp(lookPitch, -90f, 90f);
+            camera.transform.localRotation = Quaternion.Euler(lookPitch, camera.transform.localRotation.y, camera.transform.localRotation.z);
 
-                    // Now that we're done doing things with the looked-at block, prepare for next time
-                    // we do things with the looked at block (which is next frame)
-                    blockThatWasLookedAtInPreviousFrame = colliderAsBlock;
-                }
-                else { Debug.Log("Failed to get ray collider as block!"); }
-            }
-            else { Debug.Log("Block not hit!"); }
+            //Debug.Log($"change in y: {changeInMousePosition.y}");
+            //Debug.Log($"lookPitch: {lookPitch}");
+        }
+        else { Debug.Log("Player.gd: camera invalid!"); }
+
+        if (blockSelector && camera)
+        {
+            // Move the blockSelector, snapping it to the nearest block space
+            Vector3 unsnappedPosition = camera.transform.position + (camera.transform.forward * 2.0f);
+            blockSelector.transform.position = new Vector3(GetNearestIncrement(unsnappedPosition.x), GetNearestIncrement(unsnappedPosition.y), GetNearestIncrement(unsnappedPosition.z));
+            //Debug.Log($"player transform position: {transform.position}");
+            //Debug.Log($"camera.transform.position: {camera.transform.position}");
+            //Debug.Log($"Camera.transform.forward: {camera.transform.forward}");
+            //Debug.Log($"Block selector pos: {blockSelector.transform.position}");
+            //Debug.Log($"#############################");
         }
 
-        if (blockSelector)
-        { 
-            
-        }
+        //healthText.text = "_";
+        //durabilityText.text = "_";
+        //inventoryText.text = "_";
     }
 
     // FixedUpdate is called once every 50 seconds, regardless of frame rate
@@ -132,5 +134,13 @@ public class Player : MonoBehaviour
                 else { Debug.Log($"{this}: could not get block!"); }
             }
         }
+    }
+
+    private float GetNearestIncrement(float valueInput)
+    {
+        // "5 or more, let it soar. 4 of less, let it rest."
+        float decimalPartOfValue = valueInput - Mathf.Floor(valueInput);
+        if (decimalPartOfValue >= 0.5) { return Mathf.Ceil(valueInput); }
+        else { return Mathf.Floor(valueInput); }
     }
 }
