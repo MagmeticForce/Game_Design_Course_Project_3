@@ -24,12 +24,7 @@ public class Player : MonoBehaviour
     [SerializeField] private TMP_Text inventoryText;
     [SerializeField] private TMP_Text feedbackText;
 
-    private bool attackActionIsRequested = false;
-    private bool placeActionIsRequested = false;
-
     private float speed = 2.0f;
-    private float initialJumpStrength = 30.0f;
-    private float jumpVerticalDeceleration = 1.0f;
 
     private float lookRotationSpeed = 60.0f;
 
@@ -123,7 +118,7 @@ public class Player : MonoBehaviour
         if (blockSelector && camera)
         {
             // Move the blockSelector, snapping it to the nearest block space
-            Vector3 unsnappedPosition = camera.transform.position + (camera.transform.forward * 2.0f);
+            Vector3 unsnappedPosition = camera.transform.position + (camera.transform.forward * blockSelectorDistanceFromCamera);
             blockSelector.transform.position = new Vector3(GetNearestIncrement(unsnappedPosition.x), GetNearestIncrement(unsnappedPosition.y), GetNearestIncrement(unsnappedPosition.z));
             //Debug.Log($"player transform position: {transform.position}");
             //Debug.Log($"camera.transform.position: {camera.transform.position}");
@@ -168,7 +163,6 @@ public class Player : MonoBehaviour
                                 }
                                 if (itemNumberOfBlockInInventory == -1)
                                 {
-                                     Debug.Log("Item number -1!");
                                     // Then it doesn't exist in inventory yet
                                     // We can't directly add the selected block to the inventory since we
                                     // will be destroying the block, so when we try placing it, it will
@@ -178,24 +172,19 @@ public class Player : MonoBehaviour
                                     // A more ideal inventory system would have a struct for each inventory
                                     // item (block type, durability, strength, etc), and then save and load the data of
                                     // that structure as needed. But since this is just a prototype, this will do.
-                                    Debug.Log("making copy!");
                                     GameObject selectedBlockCopy = Instantiate(blockSelector.selectedBlock);
                                     selectedBlockCopy.SetActive(false);
-                                    Debug.Log("Adding new list!");
                                     inventoryBlocks.Add(new List<GameObject> { selectedBlockCopy });
                                     inventoryQuantities.Add(1);
                                 }
                                 else
                                 {
-                                    Debug.Log("Item number not -1!");
                                     // It's already in the inventory
                                     inventoryQuantities[itemNumberOfBlockInInventory]++;
 
                                     // Add a new copy of the block that can be later placed
-                                    Debug.Log("Creating new list!");
                                     GameObject selectedBlockCopy = Instantiate(blockSelector.selectedBlock);
                                     selectedBlockCopy.SetActive(false);
-                                    Debug.Log("Adding block to list!");
                                     inventoryBlocks[itemNumberOfBlockInInventory].Add(selectedBlockCopy);
                                 }
                                 // Before destroying the block, remove references to it in the invenotry
@@ -209,7 +198,6 @@ public class Player : MonoBehaviour
                                         {
                                             if (blockSelector.selectedBlock == inventoryBlocks[i][j])
                                             {
-                                                Debug.Log("Block found, removing!");
                                                 inventoryBlocks[i].RemoveAt(j);
                                             }
                                         }
@@ -217,7 +205,6 @@ public class Player : MonoBehaviour
                                 }
                                 Destroy(blockSelector.selectedBlock);
                                 blockSelector.selectedBlockWasDestroyed = true;
-                                Debug.Log($"Removed block!");
                             }
                         }
                     }
@@ -242,11 +229,9 @@ public class Player : MonoBehaviour
         if (inventoryText)
         {
             inventoryText.text = "Inventory:\n";
-            Debug.Log($"Inventory count is: {inventoryBlocks.Count}");
             int currentItemNumber = 0;
             while (currentItemNumber < inventoryBlocks.Count)
             {
-                Debug.Log($"inventoryBlocks[currentItemNumber].Count is: {inventoryBlocks[currentItemNumber].Count}");
                 if (inventoryBlocks[currentItemNumber].Count > 0)
                 {
                     BlockBehavior blockBehaviorComponent = inventoryBlocks[currentItemNumber][0].GetComponent<BlockBehavior>();
@@ -376,7 +361,7 @@ public class Player : MonoBehaviour
             }
         }
         // Win condition
-        else if (otherObject.CompareTag("Goal"))
+        else if (otherObject.CompareTag("Finish"))
         {
             Debug.Log("Goal touched!");
             if (!gameIsWon) { gameIsWon = true; }
